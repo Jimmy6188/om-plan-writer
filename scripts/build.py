@@ -26,6 +26,7 @@ ACT_CLASS = {
 }
 LV_CLASS = {"P0": "bad", "P1": "warn", "P2": "info"}
 SUP_CLASS = {"可直接补入": "ok", "需改写后补入": "warn", "不适用": "mut"}
+BASIS_CLASS = {"有据": "ok", "需确认": "warn", "—": "mut"}
 
 CSS = """
 :root{--bg:#f6f7f4;--card:#fff;--line:#e3e4df;--ink:#1f241f;--muted:#6b716b;
@@ -97,6 +98,13 @@ code{background:#f1efe8;padding:1px 5px;border-radius:4px;font-size:12px}
 .step .o{font-size:11.5px;color:var(--bad);margin-top:4px}
 .selfcheck td:first-child{width:130px;font-weight:500}
 .selfcheck .ok{color:var(--ok)}.selfcheck .no{color:var(--bad)}.selfcheck .q{color:var(--warn)}
+table.agg td{vertical-align:top}
+table.agg tr.chsep td{background:var(--accent-bg);color:var(--accent);font-weight:600;
+font-size:12.5px;padding:5px 8px;letter-spacing:.5px}
+table.agg tr.sub td{background:#fbfdf9;border-left:3px solid var(--ok)}
+table.agg tr.sub td.no{color:var(--ok);font-size:11px}
+table.agg tr.newrow td{background:#f7fbff;border-left:3px solid var(--info)}
+table.agg tr.newrow td.no{color:var(--info);font-size:11px}
 @media print{.toolbar{display:none!important}}
 """
 
@@ -155,6 +163,10 @@ def sup_badge(verdict):
     return f'<span class="badge b-{SUP_CLASS.get(verdict, "mut")}">{esc(verdict)}</span>'
 
 
+def basis_badge(basis):
+    return f'<span class="badge b-{BASIS_CLASS.get(basis, "mut")}">{esc(basis)}</span>'
+
+
 def build_html(d, outpath):
     m = d["meta"]
     ch = d.get("chapters", [])
@@ -166,6 +178,7 @@ def build_html(d, outpath):
     batch = d.get("batches", [])
     concl = d.get("conclusions", [])
     sup = d.get("supplements", [])
+    terms = d.get("terms", [])
     xcheck = d.get("crossCheck", [])
     fixes = d.get("ledgerFixes", [])
     selfc = d.get("selfCheck", [])
@@ -185,6 +198,8 @@ def build_html(d, outpath):
     n_sup_direct = len([s for s in sup if s.get("verdict") == "可直接补入"])
     n_sup_mod = len([s for s in sup if s.get("verdict") == "需改写后补入"])
     n_sup_na = len([s for s in sup if s.get("verdict") == "不适用"])
+    n_basis_ok = len([s for s in sup if s.get("basis") == "有据"])
+    n_basis_need = len([s for s in sup if s.get("basis") == "需确认"])
 
     h = [f'<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">',
          '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -198,6 +213,8 @@ def build_html(d, outpath):
     h.append('<div class="card note"><div class="kv">')
     h.append(f'<b>骨架模式</b><span>{esc(m["skeletonMode"])}</span>')
     h.append(f'<b>骨架来源</b><span>{esc(m["skeletonSource"])}</span>')
+    if m.get("manualRole"):
+        h.append(f'<b>手册定位</b><span>{esc(m["manualRole"])}</span>')
     for s in src:
         if s.get("isSkeleton"):
             continue
@@ -216,6 +233,8 @@ def build_html(d, outpath):
                         ("s-a", n_sup_direct, "补充 · 可直接补入"),
                         ("s-b", n_sup_mod, "补充 · 需改写"),
                         ("s-f", n_sup_na, "补充 · 不适用"),
+                        ("s-a", n_basis_ok, "补充 · 有据"),
+                        ("s-c", n_basis_need, "补充 · 待确认/裁决"),
                         ("s-c", n_p0, "P0 阻断项")]:
         h.append(f'<div class="stat {cls}"><div class="n">{n}</div><div class="l">{lbl}</div></div>')
     h.append('</div>')
@@ -230,13 +249,14 @@ def build_html(d, outpath):
     # 目录
     h.append('<nav class="toc"><ol>')
     toc = [("s1", "1 三源角色定位与引用规则"), ("s2", "2 章级处置建议"),
-           ("s3", "3 节级处置明细"), ("s4", "4 参考源补充项"),
-           ("s5", "5 新增章节"),
-           ("s6", "6 阻断项与优先级"), ("s7", "7 模板交叉检查"),
-           ("s8", "8 配图方案"), ("s9", "9 撰写批次排序"),
-           ("s10", "10 验收自评")]
+           ("s3", "3 节级处置明细（含补充项与新增）")]
+    if terms:
+        toc.append(("s4", "4 建议术语"))
+    toc += [("s5", "5 阻断项与优先级"), ("s6", "6 模板交叉检查"),
+            ("s7", "7 配图方案"), ("s8", "8 撰写批次排序"),
+            ("s9", "9 验收自评")]
     if fixes:
-        toc.append(("s11", "11 台账需更正事项"))
+        toc.append(("s10", "10 台账需更正事项"))
     for i, t in toc:
         h.append(f'<li><a href="#{i}">{t}</a></li>')
     h.append('</ol></nav>')
@@ -283,54 +303,100 @@ def build_html(d, outpath):
                  f'<td class="blk">{esc(c.get("block", "—"))}</td></tr>')
     h.append('</tbody></table></div></section>')
 
-    # s3 节级
-    h.append(f'<section id="s3"><h2>3 节级处置明细<span class="cnt">{len(sec)} 节</span></h2>')
-    h.append(f'<p class="lead">留用 {n_keep}、改写 {n_mod}、重做 {n_redo}、删除 {n_del}、暂缓 {n_hold}。</p>')
-    h.append('<div class="tblwrap"><table><thead><tr><th style="width:52px">节</th>'
-             '<th style="width:170px">标题</th><th style="width:96px">处置</th>'
-             '<th>改写要点</th><th style="width:280px">引用来源</th></tr></thead><tbody>')
-    for s in sec:
-        h.append(f'<tr><td class="no">{esc(s["no"])}</td><td class="item">{esc(s["title"])}</td>'
-                 f'<td>{act_badge(s["act"])}</td><td>{esc(s["point"])}</td>'
-                 f'<td class="src">{esc(s.get("src", ""))}</td></tr>')
-    h.append('</tbody></table></div></section>')
-
-    # s4 补充项
-    h.append(f'<section id="s4"><h2>4 参考源补充项<span class="cnt">{len(sup)} 项</span></h2>')
-    h.append('<p class="lead">骨架该节判为留用/改写后，回查所有参考源在同主题上还有什么可加进新书。'
-             '「不适用」也要登记并写理由——它本身是有价值结论，能防止后续重复讨论。</p>')
-    h.append(f'<p class="lead">可直接补入 {n_sup_direct}、需改写后补入 {n_sup_mod}、'
-             f'不适用 {n_sup_na}。</p>')
-    h.append('<div class="tblwrap"><table><thead><tr><th style="width:62px">目标小节</th>'
-             '<th style="width:120px">参考源</th><th style="width:130px">定位</th>'
-             '<th>补充内容</th><th style="width:100px">判定</th>'
-             '<th style="width:230px">改写要点 / 不适用理由</th>'
-             '<th style="width:96px">阻断项</th></tr></thead><tbody>')
-    for s in sup:
-        h.append(f'<tr><td class="no">{esc(s["target"])}</td>'
-                 f'<td class="item">{esc(s["source"])}</td>'
-                 f'<td class="src">{esc(s.get("loc", ""))}</td>'
-                 f'<td>{esc(s["content"])}</td>'
-                 f'<td>{sup_badge(s["verdict"])}</td>'
-                 f'<td>{esc(s.get("point", ""))}</td>'
-                 f'<td class="blk">{esc(s.get("block", "—"))}</td></tr>')
-    h.append('</tbody></table></div></section>')
-
-    # s5 新增
-    h.append(f'<section id="s5"><h2>5 新增章节<span class="cnt">{len(new)} 项</span></h2>')
-    h.append('<div class="tblwrap"><table><thead><tr><th style="width:86px">位置</th>'
-             '<th style="width:180px">章节名</th><th style="width:130px">与骨架关系</th>'
-             '<th>内容要点</th><th style="width:250px">引用来源</th>'
-             '<th style="width:130px">阻断项</th></tr></thead><tbody>')
+    # s3 节级（聚合视图：每节下紧跟该节的补充项，每章末尾跟该章的新增章节）
+    sup_by_target = {}
+    for x in sup:
+        sup_by_target.setdefault(x["target"], []).append(x)
+    new_by_ch = {}
     for n in new:
-        h.append(f'<tr><td class="no">{esc(n["pos"])}</td><td class="item">{esc(n["name"])}</td>'
-                 f'<td class="src">{esc(n.get("rel", ""))}</td><td>{esc(n["point"])}</td>'
-                 f'<td class="src">{esc(n.get("src", ""))}</td>'
-                 f'<td class="blk">{esc(n.get("block", "—"))}</td></tr>')
+        if n.get("chapter"):
+            new_by_ch.setdefault(str(n["chapter"]), []).append(n)
+
+    h.append(f'<section id="s3"><h2>3 节级处置明细（含补充项与新增）'
+             f'<span class="cnt">{len(sec)} 节 · 补充 {len(sup)} · 新增 {len(new)}</span></h2>')
+    h.append(f'<p class="lead">留用 {n_keep}、改写 {n_mod}、重做 {n_redo}、删除 {n_del}、暂缓 {n_hold}。'
+             '每节下方紧跟该节的参考源补充项（浅底缩进行），每章末尾跟该章的新增章节——'
+             '一次看完一章的全部改动，不用上下翻。</p>')
+    h.append('<div class="tblwrap"><table class="agg"><thead><tr>'
+             '<th style="width:62px">节</th><th style="width:170px">标题 / 内容</th>'
+             '<th style="width:100px">处置 / 判定</th>'
+             '<th style="width:80px">依据</th><th>要点 / 补充内容</th>'
+             '<th style="width:250px">引用来源 / 定位</th>'
+             '<th style="width:80px">阻断</th></tr></thead><tbody>')
+
+    cur_ch = None
+    for s in sec:
+        ch_no = str(s["no"]).split(".")[0]
+        # 章分隔行
+        if ch_no != cur_ch:
+            cur_ch = ch_no
+            cn = next((c["name"] for c in ch if str(c["no"]) == ch_no), "")
+            h.append(f'<tr class="chsep"><td colspan="7">第 {esc(ch_no)} 章　{esc(cn)}</td></tr>')
+        # 节行
+        h.append(f'<tr><td class="no">{esc(s["no"])}</td>'
+                 f'<td class="item">{esc(s["title"])}</td>'
+                 f'<td>{act_badge(s["act"])}</td><td class="p">—</td>'
+                 f'<td>{esc(s["point"])}</td>'
+                 f'<td class="src">{esc(s.get("src", ""))}</td>'
+                 f'<td class="blk">{esc(s.get("block", "—"))}</td></tr>')
+        # 该节的补充项
+        for x in sup_by_target.get(s["no"], []):
+            h.append(f'<tr class="sub"><td class="no">└ 补</td>'
+                     f'<td class="item">{esc(x["source"])}</td>'
+                     f'<td>{sup_badge(x["verdict"])}</td>'
+                     f'<td>{basis_badge(x.get("basis", "—"))}</td>'
+                     f'<td>{esc(x["content"])}'
+                     + (f'<br><span class="p">↳ {esc(x["point"])}</span>' if x.get("point") else "")
+                     + f'</td>'
+                     f'<td class="src">{esc(x.get("loc", ""))}</td>'
+                     f'<td class="blk">{esc(x.get("block", "—"))}</td></tr>')
+        # 章末尾：该章的新增章节（在该章最后一节后插入）
+        is_last_of_ch = (sec.index(s) == len(sec) - 1
+                         or str(sec[sec.index(s) + 1]["no"]).split(".")[0] != ch_no)
+        if is_last_of_ch:
+            for n in new_by_ch.get(ch_no, []):
+                h.append(f'<tr class="newrow"><td class="no">＋ 新</td>'
+                         f'<td class="item">{esc(n["pos"])}<br>{esc(n["name"])}</td>'
+                         f'<td><span class="badge b-info">新增</span></td>'
+                         f'<td class="p">—</td>'
+                         f'<td>{esc(n["point"])}</td>'
+                         f'<td class="src">{esc(n.get("src", ""))}</td>'
+                         f'<td class="blk">{esc(n.get("block", "—"))}</td></tr>')
     h.append('</tbody></table></div></section>')
 
-    # s6 阻断
-    h.append(f'<section id="s6"><h2>6 阻断项与优先级<span class="cnt">'
+    # s4 建议术语（术语基准表）
+    if terms:
+        n_fixed = len([t for t in terms if t.get("status") == "已定"])
+        n_pending = len([t for t in terms if t.get("status") == "待确认"])
+        h.append(f'<section id="s4"><h2>4 建议术语<span class="cnt">'
+                 f'已定 {n_fixed} · 待确认 {n_pending}</span></h2>')
+        h.append('<div class="card note"><p style="margin:0 0 8px"><b>这是建议基准，不是强制锁定。</b>'
+                 '目的是全篇统一，不是照抄客户用词——客户稿件也可能不规范、前后不一致。</p>'
+                 '<p style="margin:0"><b>判定四维：</b>① 正确性（跨源一致性作代理判据）'
+                 '② 统一度（同源主用词占比）③ 样本量（≥3 次才算有效，低于 3 次只进备注）'
+                 '④ 客户习惯（仅备注，不作决定）。<br>'
+                 '<b>校对时：</b>本表作变体扫描的<b>补充</b>依据，不作唯一标准；'
+                 '逐段通读仍须进行，两者交叉验证。</p></div>')
+        h.append('<div class="tblwrap"><table><thead><tr>'
+                 '<th style="width:100px">建议用词</th><th style="width:130px">禁用 / 易混</th>'
+                 '<th style="width:96px">状态</th><th>各源用词（次数 / 统一度）</th>'
+                 '<th style="width:120px">依据</th><th style="width:210px">备注 / 待确认什么</th>'
+                 '</tr></thead><tbody>')
+        for t in terms:
+            st = t.get("status", "已定")
+            cls = "ok" if st == "已定" else "warn"
+            h.append(f'<tr><td class="item">{esc(t["suggest"])}</td>'
+                     f'<td class="src">{esc(t.get("banned", "—"))}</td>'
+                     f'<td><span class="badge b-{cls}">{esc(st)}</span></td>'
+                     f'<td class="src">{esc(t.get("evidence", ""))}</td>'
+                     f'<td>{esc(t.get("basis", "—"))}</td>'
+                     f'<td>{esc(t.get("note", ""))}</td></tr>')
+        h.append('</tbody></table></div></section>')
+    else:
+        n_fixed = n_pending = 0
+
+    # s5 阻断（补充项与新增已在 s3 聚合，不再单列）
+    h.append(f'<section id="s5"><h2>5 阻断项与优先级<span class="cnt">'
              f'P0 {n_p0} · P1 {n_p1} · P2 {n_p2}</span></h2>')
     h.append('<p class="lead">P0 = 不答复无法动笔或写出来必错；P1 = 可先搭结构、数值待定；'
              'P2 = 可按现有最优值先写并标待确认。</p>')
@@ -345,8 +411,8 @@ def build_html(d, outpath):
                  f'<td class="src">{esc(b.get("ask", ""))}</td></tr>')
     h.append('</tbody></table></div></section>')
 
-    # s7 交叉检查
-    h.append(f'<section id="s7" data-fixed="1"><h2>7 模板交叉检查'
+    # s6 交叉检查
+    h.append(f'<section id="s6" data-fixed="1"><h2>6 模板交叉检查'
              f'<span class="cnt">{len(xcheck)} 项</span></h2>')
     h.append('<p class="lead">通用模板逐条对骨架做覆盖检查，双向都查。'
              '可选标记先按实车配置消解再判缺失。</p>')
@@ -361,8 +427,8 @@ def build_html(d, outpath):
         h.append('</tbody></table></div>')
     h.append('</section>')
 
-    # s8 配图
-    h.append(f'<section id="s8" data-fixed="1"><h2>8 配图方案'
+    # s7 配图
+    h.append(f'<section id="s7" data-fixed="1"><h2>7 配图方案'
              f'<span class="cnt">{len(pic)} 类</span></h2>')
     h.append('<div class="tblwrap"><table><thead><tr><th style="width:60px">优先级</th>'
              '<th style="width:210px">来源</th><th style="width:110px">数量</th>'
@@ -373,8 +439,8 @@ def build_html(d, outpath):
                  f'<td class="src">{esc(p.get("limit", ""))}</td></tr>')
     h.append('</tbody></table></div></section>')
 
-    # s9 批次
-    h.append(f'<section id="s9" data-fixed="1"><h2>9 撰写批次排序'
+    # s8 批次
+    h.append(f'<section id="s8" data-fixed="1"><h2>8 撰写批次排序'
              f'<span class="cnt">{len(batch)} 批</span></h2>')
     h.append('<p class="lead">按阻断依赖排，不按章节顺序。批次 1 先出试写稿确认写法与版式。</p>')
     h.append('<div class="flow">')
@@ -384,8 +450,8 @@ def build_html(d, outpath):
                  f'<div class="o">{esc(b.get("dep", ""))}</div></div>')
     h.append('</div></section>')
 
-    # s10 自评
-    h.append('<section id="s10" data-fixed="1"><h2>10 验收自评</h2>')
+    # s9 自评
+    h.append('<section id="s9" data-fixed="1"><h2>9 验收自评</h2>')
     h.append('<div class="tblwrap"><table class="selfcheck"><thead><tr>'
              '<th style="width:130px">验收标准</th><th style="width:80px">自评</th>'
              '<th>依据</th></tr></thead><tbody>')
@@ -396,9 +462,9 @@ def build_html(d, outpath):
                  f'<td>{esc(s["basis"])}</td></tr>')
     h.append('</tbody></table></div></section>')
 
-    # s11 台账更正
+    # s10 台账更正
     if fixes:
-        h.append(f'<section id="s11" data-fixed="1"><h2>11 台账需更正事项'
+        h.append(f'<section id="s10" data-fixed="1"><h2>10 台账需更正事项'
                  f'<span class="cnt">{len(fixes)} 项</span></h2>')
         h.append('<div class="tblwrap"><table><thead><tr><th style="width:230px">文件 / 行</th>'
                  '<th style="width:280px">现记录</th><th>实测结论与建议</th></tr></thead><tbody>')
@@ -438,7 +504,8 @@ def build_xlsx(d, outpath):
         "info": PatternFill("solid", fgColor="E6F1FB"),
     }
 
-    def sheet(title, cols, rows, act_col=None, lv_col=None, status_col=None, sup_col=None):
+    def sheet(title, cols, rows, act_col=None, lv_col=None, status_col=None,
+              sup_col=None, basis_col=None):
         ws = wb.create_sheet(title)
         ws.append(cols)
         for c in range(1, len(cols) + 1):
@@ -468,6 +535,10 @@ def build_xlsx(d, outpath):
             for row in ws.iter_rows(min_row=2, min_col=sup_col, max_col=sup_col):
                 for cell in row:
                     cell.fill = fills.get(SUP_CLASS.get(str(cell.value), "mut"), fills["mut"])
+        if basis_col:
+            for row in ws.iter_rows(min_row=2, min_col=basis_col, max_col=basis_col):
+                for cell in row:
+                    cell.fill = fills.get(BASIS_CLASS.get(str(cell.value), "mut"), fills["mut"])
         widths = [10, 8, 30, 14, 46, 34, 14, 12]
         for i, w in enumerate(widths[:len(cols)], 1):
             ws.column_dimensions[get_column_letter(i)].width = w
@@ -482,6 +553,7 @@ def build_xlsx(d, outpath):
         ("项目", m.get("project", "")),
         ("骨架模式", m["skeletonMode"]),
         ("骨架来源", m["skeletonSource"]),
+        ("手册定位", m.get("manualRole", "")),
         ("数值基准", m.get("valuePriority", "")),
         ("通用模板", m.get("template", "")),
         ("编制日期", m.get("date", "")),
@@ -516,9 +588,19 @@ def build_xlsx(d, outpath):
     rows = []
     for s in d.get("supplements", []):
         rows.append([s["target"], s["source"], s.get("loc", ""), s["content"],
-                     s["verdict"], s.get("point", ""), s.get("block", "—")])
-    sheet("补充项", ["目标小节", "参考源", "定位", "补充内容", "判定",
-                    "改写要点/不适用理由", "阻断编号"], rows, sup_col=5)
+                     s["verdict"], s.get("basis", "—"), s.get("point", ""),
+                     s.get("block", "—")])
+    sheet("补充项", ["目标小节", "参考源", "定位", "补充内容", "判定", "依据",
+                    "改写要点/不适用理由", "阻断编号"], rows, sup_col=5, basis_col=6)
+
+    # 术语基准
+    rows = []
+    for t in d.get("terms", []):
+        rows.append([t["suggest"], t.get("banned", "—"), t.get("status", "已定"),
+                     t.get("evidence", ""), t.get("basis", "—"), t.get("note", "")])
+    if rows:
+        sheet("术语基准", ["建议用词", "禁用/易混", "状态", "各源用词（次数/统一度）",
+                          "依据", "备注/待确认什么"], rows, sup_col=3)
 
     # 阻断清单
     rows = []
