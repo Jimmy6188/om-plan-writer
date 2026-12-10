@@ -1,12 +1,12 @@
-om-plan-writer  v1.0
-build-date: 2026-12-09
+om-plan-writer  v1.1
+build-date: 2026-12-10
 source: 首次建立；首版实现与验收样本取自某电动两轮车国内版手册项目（已脱敏）
 
 定位：在 om-source-audit（资料盘点）之后、om-draft-writer（动笔）之前，
       做整册撰写规划——定骨架、定目录、定每节处置、指出哪里缺料。
       只规划，不写正文、不改稿、不审校。
 
-核心设计（v1.0）:
+核心设计（v1.1）:
 - 两种骨架模式，由用户明示，不由技能推断：
   模式一 base 骨架（默认，base 存在时）→ 模板降级为交叉检查源
   模式二 模板骨架（用户明说「用通用模板设计目录」）→ base 降级为写法参考
@@ -19,8 +19,13 @@ source: 首次建立；首版实现与验收样本取自某电动两轮车国内
   可选标记先按实车配置消解再判缺失，否则报假缺失
 - 同平台 vs 竞品判定法独立成册（8 条判据 + 判定规则），
   解决「参考源数值能不能取」这个交付事故高发点
+- **【v1.1 新增】第 3b 步「参考源补充项核查」为强制工序**（硬规则 11）：
+  判「留用」后必须回头查参考源同主题内容，产出三档判定
+  （可直接补入 / 需改写后补入 / 不适用），「不适用」也要登记并写理由。
+  起因：v1.0 把 20 节判为留用后未做本步，漏掉 8 处客户自做版可补内容
+  （8 项检查表对 5 项、轮毂电机拖曳规范、七项禁改清单等）。
 - HTML 报告 + xlsx 目录大纲同源（同一份 data.json 经 build.py 生成），
-  xlsx 三工作表：目录大纲 / 阻断清单 / 配图需求
+  xlsx 四工作表：目录大纲 / 补充项 / 阻断清单 / 配图需求
 - 两份产物首行均写明骨架模式与骨架来源，供 om-draft-writer 对章节号
 
 脚本（4 个）:
@@ -30,16 +35,16 @@ source: 首次建立；首版实现与验收样本取自某电动两轮车国内
   scripts/build.py           data.json → HTML + xlsx（同源）
 
 参考（3 个）:
-  references/report-template.md      报告版式 v1（10 节结构、处置配色、筛选与搜索）
+  references/report-template.md      报告版式 v1（11 节结构、处置配色、补充项三档配色、筛选与搜索）
   references/same-platform-check.md  同平台 vs 竞品判定法
   references/disposition-rules.md    六类处置判据与常见误判
 
 资产（示例数据已脱敏，客户名/车型名/供应商名/型号均换占位符）:
   assets/plan-data.example.json  完整数据模板（已脱敏，客户名/车型名/供应商名/型号均换占位符；
-                                 56 节 / 15 章 / 12 新增 / 22 阻断 / 10 交叉检查 / 5 配图 /
-                                 4 批次 / 3 台账更正 / 13 自评）
+                                 56 节 / 15 章 / 16 补充项 / 12 新增 / 24 阻断 /
+                                 10 交叉检查 / 5 配图 / 4 批次 / 3 台账更正 / 15 自评）
 
-验收判据（v1.0 实测）:
+验收判据（v1.1 实测）:
 1. check_env.py 返回 0（本机 pymupdf / openpyxl / Pillow / officecli 均就绪）
 2. extract_base.py 对 base PDF（42 页）、客户自做版 docx（342 单元）、
    同平台维修手册 docx（334 单元，rels 损坏）均提取成功
@@ -48,28 +53,31 @@ source: 首次建立；首版实现与验收样本取自某电动两轮车国内
    节级已覆盖 30 / 弱覆盖 2 / 缺失 7 / 可选待消解 5；
    章级与前置页不判缺失（修正前缺失 26 项，含大量章名假阳性）
 4. 同义词归一生效：模板「警示符号」命中骨架「警告符号」等 10 项经同义词命中
-5. build.py 端到端出件：HTML 10 节 + xlsx 4 工作表
-   （说明 / 目录大纲 57 行 / 阻断清单 23 行 / 配图需求 6 行）
+5. build.py 端到端出件：HTML 11 节 + xlsx 5 工作表
+   （说明 / 目录大纲 57 行 / 补充项 17 行 / 阻断清单 25 行 / 配图需求 6 行）
 6. xlsx 目录大纲与 data.json sections 逐行一致（56 vs 56）
-7. xlsx 阻断清单 P0 置顶，P0 7 / P1 9 / P2 6
+7. xlsx 阻断清单 P0 置顶，P0 7 / P1 9 / P2 8
 8. 配图需求表「需客户补」状态标红
 9. HTML 骨架模式与骨架来源出现在头部信息块（正文首屏，CSS 之后）
 10. HTML 统计卡与 sections 实际处置分布一致
     （留用 20 / 改写 18 / 重做 10 / 删除 6 / 暂缓 1 / 新增 12 / P0 7）
 11. 筛选按钮切换后列表顶部回到筛选条下方（JS 内 scrollIntoView 实现）
 12. 报告单文件自包含，无外部图片/字体/脚本引用
-
 13. 脱敏后复验：客户标识 0 残留，JSON 合法，build.py 仍正常出件
-    （HTML 10 节 + xlsx 4 工作表，产物内无客户标识）
+14. **【v1.1】补充项核查已执行**：对全部 56 节回查参考源同主题内容，
+    产出 16 条（可直接补入 8 / 需改写后补入 6 / 不适用 2）；
+    「不适用」同样登记并写理由；每条标注与骨架该节的关系（子集/并存/新增）
+15. **【v1.1】补充项产物正确**：HTML 第 4 节 + xlsx「补充项」表 17 行（表头+16），
+    三档判定配色生效（绿/橙/灰）
 
 sha256 前 16 位（校验除 VERSION 外的全部文件）:
   .gitignore                              3c546bed4ca4d0eb
-  SKILL.md                                02803114dc3fae95
-  assets/plan-data.example.json           89648c427ca9d558
+  SKILL.md                                13c071c9fa5c7325
+  assets/plan-data.example.json           5deb4516b3fefe68
   references/disposition-rules.md         8495c429d377ce99
-  references/report-template.md           c8a60483a1b53f15
+  references/report-template.md           615eef48a19c85ed
   references/same-platform-check.md       ea77331ef5a1a4c1
-  scripts/build.py                        ec301a998a5b65c7
+  scripts/build.py                        b4e75fa9a8f03dd1
   scripts/check_env.py                    ff1b9038beefe619
   scripts/cross_check.py                  dbf905cc877aa6e6
   scripts/extract_base.py                 047658fde4315813
