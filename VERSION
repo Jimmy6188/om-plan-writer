@@ -119,7 +119,7 @@ source: 首次建立；首版实现与验收样本取自某电动两轮车国内
 
 sha256 前 16 位（校验除 VERSION 外的全部文件）:
   .gitignore                               3c546bed4ca4d0eb
-  SKILL.md                                 23a744f8c6d22154
+  SKILL.md                                 fc3409b1045c60f4
   assets/plan-data.example.json            0956179812ca718f
   references/disposition-rules.md          8495c429d377ce99
   references/report-template.md            01ba22635adbb599
