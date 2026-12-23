@@ -291,6 +291,9 @@ python scripts/build.py data.json -o <输出目录>
 
 ## 第 10 步：交接
 
+- **登记报告（强制）**：HTML 产出后跑 `om-report-hub`：
+  `report_hub.py add --kind plan --path <文件名> --version <vN> --date <YYYY-MM-DD> --change "<本次改了什么>" --basis "<依据>"`
+  → `annotate` → `build`。文件名不带版本与日期；同 kind 迭代覆盖原条目，版本自增，不新增文件。
 - 把新发现的待确认事项续编进 `open-items.md`（不重开既有编号）。
 - 在 `sources-map.md` 记录本次骨架模式、骨架来源、通用模板路径（若未登记）。
 - 交付说明固定三句：做了什么 / 为什么这么做 / 还有哪些不确定（含 P0 清单）。
